@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+data/
+out/
+private/
+.env
+*.db
