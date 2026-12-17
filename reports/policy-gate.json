@@ -1,0 +1,5 @@
+{
+  "status": "pass",
+  "findings": [],
+  "scope": "Local code and configuration policy checks; not CVE, full SAST or image analysis."
+}
