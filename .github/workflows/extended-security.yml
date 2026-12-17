@@ -1,0 +1,40 @@
+name: Extended security assessment
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  sources:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install bandit pip-audit
+      - run: bandit -r portal
+      - run: pip-audit -r requirements.txt
+      - run: docker run --rm -v "$PWD:/src:ro" zricethezav/gitleaks:latest git /src --redact
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t incident-desk:ci .
+      - run: docker save incident-desk:ci -o /tmp/image.tar
+      - run: docker run --rm -v /tmp/image.tar:/image.tar:ro aquasec/trivy:latest image --input /image.tar --severity HIGH,CRITICAL --exit-code 1
+  passive-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t incident-desk:ci .
+      - run: |
+          docker run -d --name incident-desk -p 127.0.0.1:8000:8000 incident-desk:ci
+          for n in {1..30}; do
+            curl -fsS http://127.0.0.1:8000/health && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8000/health
+      - run: docker run --rm --network host ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://127.0.0.1:8000
+      - if: always()
+        run: docker rm -f incident-desk || true
